@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>New York Museum – Entdecke die Sehenswürdigkeiten</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --wall:#c9beA6;
+    --wall-dark:#a89a7a;
+    --floor-a:#e9e2d3;
+    --floor-b:#d8cdb6;
+    --gold:#c9a227;
+    --ink:#2b2620;
+    --cream:#fdf8ee;
+    --accent:#b23a48;
+    --success:#3f8f5f;
+    --danger:#c0392b;
+    --font-title:'Playfair Display', serif;
+    --font-body:'Nunito', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:#141019; font-family:var(--font-body); color:var(--ink);
+    display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px;
+  }
+  #wrap{ width:100%; max-width:1020px; }
+  #stage{
+    position:relative; width:100%; aspect-ratio:12/7; border-radius:8px; overflow:hidden;
+    box-shadow:0 20px 44px rgba(0,0,0,.5), 0 0 0 8px #241d2e, 0 0 0 11px var(--gold);
+    background:var(--cream);
+  }
+  canvas{ display:block; width:100%; height:100%; }
+  .hud{
+    position:absolute; top:10px; left:10px; right:10px;
+    display:flex; justify-content:space-between; pointer-events:none;
+    font-family:var(--font-title); color:var(--cream); font-size:clamp(11px,2vw,16px);
+  }
+  .hud .panel{
+    background:rgba(43,38,32,.72); border:2px solid var(--gold); border-radius:6px; padding:6px 12px;
+  }
+  .interactPrompt{
+    position:absolute; transform:translate(-50%,-100%);
+    background:var(--gold); color:#2b2620; font-family:var(--font-body); font-weight:800;
+    padding:6px 12px; border-radius:20px; font-size:14px; white-space:nowrap;
+    box-shadow:0 4px 0 #93791b; pointer-events:none; opacity:0; transition:opacity .15s ease;
+  }
+  .interactPrompt.show{ opacity:1; }
+  .dpad{
+    position:absolute; bottom:16px; left:16px; width:132px; height:132px;
+    display:grid; grid-template-columns:44px 44px 44px; grid-template-rows:44px 44px 44px;
+    gap:0; pointer-events:auto;
+  }
+  .dBtn{
+    background:rgba(43,38,32,.6); border:2px solid var(--gold); color:var(--cream);
+    display:flex; align-items:center; justify-content:center; font-size:18px; user-select:none;
+  }
+  #dUp{ grid-column:2; grid-row:1; border-radius:8px 8px 0 0; }
+  #dLeft{ grid-column:1; grid-row:2; border-radius:8px 0 0 8px; }
+  #dRight{ grid-column:3; grid-row:2; border-radius:0 8px 8px 0; }
+  #dDown{ grid-column:2; grid-row:3; border-radius:0 0 8px 8px; }
+  .ctrlBtn{
+    position:absolute; bottom:34px; right:20px; pointer-events:auto;
+    width:58px; height:58px; border-radius:50%;
+    background:rgba(43,38,32,.6); border:3px solid var(--gold); color:var(--cream);
+    font-size:20px; display:flex; align-items:center; justify-content:center; user-select:none;
+  }
+  @keyframes emailPulse{
+    0%, 100% { transform:scale(1); box-shadow:0 0 0 0 rgba(255,236,150,.6); }
+    50% { transform:scale(1.12); box-shadow:0 0 0 10px rgba(255,236,150,0); }
+  }
+  .ctrlBtn.pulse{ animation: emailPulse 1s ease-in-out infinite; }
+  .overlay{
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(20,16,25,.88); padding:20px; z-index:40;
+    max-height:100vh; overflow-y:auto;
+  }
+  .hidden{display:none !important;}
+  .card{
+    background:var(--cream); border-radius:14px; max-width:560px; width:100%;
+    padding:22px 26px; box-shadow:0 16px 34px rgba(0,0,0,.4); border:3px solid var(--gold);
+    text-align:center; max-height:90%; overflow-y:auto;
+  }
+  .cardTitle{ font-family:var(--font-title); font-weight:900; font-size:clamp(20px,3.4vw,28px); color:var(--accent); margin:0 0 10px; }
+  .cardImg{ width:100%; max-width:340px; margin:0 auto 14px; display:block; border-radius:8px; border:3px solid var(--ink); }
+  .cardText{ font-size:clamp(15px,2.2vw,18px); line-height:1.55; margin:0 0 16px; }
+  .gw{ cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; color:var(--accent); font-weight:700; }
+  .gdef{ color:#5c5346; font-style:italic; font-size:0.88em; }
+  .btn{
+    font-family:var(--font-body); font-weight:800; background:var(--accent); color:var(--cream); border:none;
+    padding:11px 24px; border-radius:999px; font-size:clamp(14px,2vw,17px); cursor:pointer;
+    box-shadow:0 5px 0 #7d2530;
+  }
+  .btn:active{ transform:translateY(3px); box-shadow:0 2px 0 #7d2530; }
+  .qOptions{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:6px; }
+  .qOpt{
+    font-family:var(--font-body); font-weight:700; font-size:clamp(14px,2vw,16px);
+    background:#fff; color:var(--ink); border:2px solid var(--ink); border-radius:10px;
+    padding:10px 8px; cursor:pointer;
+  }
+  .qOpt.correct{ background:var(--success); color:#fff; border-color:var(--success); }
+  .qOpt.wrong{ background:var(--danger); color:#fff; border-color:var(--danger); }
+  .qOpt[disabled]{ cursor:default; }
+  .feedback{ font-weight:800; min-height:22px; margin-top:4px; }
+  .startTitle{ font-family:var(--font-title); font-weight:900; font-size:clamp(22px,4vw,34px); color:var(--accent); margin:0 0 8px; }
+  .startSub{ max-width:480px; margin:0 auto 16px; font-size:clamp(15px,2.2vw,18px); }
+  .hint{ font-size:13px; opacity:.7; margin-top:8px; }
+  .siren{ display:flex; justify-content:center; gap:14px; margin-bottom:6px; }
+  .sirenLight{
+    width:22px; height:22px; border-radius:50%;
+    background:#2b6ca3; box-shadow:0 0 6px 2px rgba(43,108,163,.6);
+    animation: sirenBlink 0.6s steps(1) infinite;
+  }
+  @keyframes sirenBlink{
+    0%, 40% { background:#4a9be8; box-shadow:0 0 24px 10px rgba(74,155,232,.9); }
+    41%, 100% { background:#1d2b53; box-shadow:0 0 4px 1px rgba(29,43,83,.4); }
+  }
+  footer{ text-align:center; color:#8b84a6; font-size:12px; margin-top:10px; }
+
+  .phone{
+    width:min(300px, 90vw, calc(90vh * 9 / 19)); aspect-ratio:9/19;
+    background:#111; border-radius:34px; padding:12px 8px;
+    box-shadow:0 20px 40px rgba(0,0,0,.5);
+    display:flex; flex-direction:column; position:relative;
+  }
+  .phoneNotch{
+    position:absolute; top:12px; left:50%; transform:translateX(-50%);
+    width:80px; height:16px; background:#111; border-radius:10px; z-index:2;
+  }
+  .phoneScreen{
+    background:#fff; border-radius:24px; flex:1; overflow-y:auto;
+    display:flex; flex-direction:column; padding-top:22px;
+  }
+  .mailHeader{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 12px; font-family:var(--font-body); font-weight:800; font-size:13px;
+    border-bottom:1px solid #eee; color:var(--ink); position:sticky; top:0; background:#fff;
+  }
+  .mailClose{ cursor:pointer; opacity:.6; font-weight:400; }
+  .mailHelp{ cursor:pointer; opacity:.75; font-weight:600; font-size:11px; }
+  .mailSend{
+    background:var(--accent); color:#fff; padding:4px 10px; border-radius:12px; cursor:pointer; font-size:12px;
+  }
+  .mailWarning{
+    color:var(--danger); font-size:12px; font-weight:700; margin:2px 0 0; min-height:14px;
+  }
+  .mailBody{ padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  .mailField label{ display:block; font-size:11px; font-weight:700; color:#8a8272; margin-bottom:2px; }
+  .mailField input, .mailField select, .mailField textarea{
+    width:100%; font-family:var(--font-body); font-size:12.5px; padding:6px 8px;
+    border:1px solid #ddd; border-radius:8px; background:#fafafa; color:var(--ink);
+  }
+  .mailField textarea{ resize:vertical; }
+  .mailRow{ display:grid; grid-template-columns:70px 1fr; gap:6px 10px; align-items:center; }
+  .mailPrice{ font-size:12px; color:#5c5346; }
+  .mailTotal{ font-weight:800; color:var(--accent); grid-column:1 / span 2; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="960" height="560"></canvas>
+
+    <div class="hud">
+      <div class="panel">🏛 MUSEUM OF NEW YORK</div>
+      <div style="display:flex; gap:8px; pointer-events:auto;">
+        <div class="panel" id="discoveredPanel">Discovered: 0/6</div>
+        <div class="panel" id="btnMusicToggle" style="cursor:pointer;">🔊</div>
+      </div>
+    </div>
+
+    <div class="ctrlBtn hidden" id="btnEmail" style="right:auto; left:20px; bottom:auto; top:56px;">📧</div>
+
+    <div class="interactPrompt" id="interactPrompt">🔍 Look closer (E)</div>
+
+    <div class="dpad">
+      <div class="dBtn" id="dUp">▲</div>
+      <div class="dBtn" id="dLeft">◀</div>
+      <div class="dBtn" id="dRight">▶</div>
+      <div class="dBtn" id="dDown">▼</div>
+    </div>
+    <div class="ctrlBtn" id="btnInteract">🔍</div>
+
+    <div id="emailOverlay" class="overlay hidden">
+      <div class="phone">
+        <div class="phoneNotch"></div>
+        <div class="phoneScreen">
+          <div class="mailHeader">
+            <span id="mailCloseBtn" class="mailClose">✕</span>
+            <span>New Email</span>
+            <span class="mailHelp" id="mailHelpBtn">❓ Help</span>
+            <span class="mailSend" id="mailSendBtn">Send</span>
+          </div>
+          <div class="mailBody">
+            <div class="mailField"><label>To</label><input type="text" value="tickets@nyc-attractions.example" readonly></div>
+            <div class="mailField"><label>Subject</label><input type="text" id="mailSubject" placeholder="Ticket booking request"></div>
+            <div class="mailField">
+              <label>Attraction</label>
+              <select id="mailAttraction"></select>
+            </div>
+            <div class="mailField mailRow">
+              <div><label>Tickets</label><input type="number" id="mailQty" min="1" max="20" value="2"></div>
+              <div class="mailPrice">Price/ticket: <span id="mailPricePer">–</span></div>
+              <div class="mailPrice mailTotal">Total: <span id="mailTotal">–</span></div>
+            </div>
+            <div class="mailField">
+              <label>Message</label>
+              <textarea id="mailMessage" rows="7" placeholder="Dear Sir or Madam,
+
+I would like to book ... tickets for ...
+
+Could you please confirm my booking?
+
+Best regards,
+"></textarea>
+            </div>
+            <p class="mailWarning" id="mailWarning"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="mailHelpOverlay" class="overlay hidden">
+      <div class="card">
+        <h1 class="cardTitle">✉️ Model Email</h1>
+        <p class="cardText" style="text-align:left; white-space:pre-line; font-size:15px;">Dear Sir or Madam,
+
+I would like to book 2 tickets for the Statue of Liberty. I saw that the price is $24.50 per ticket, so the total would be $49.00.
+
+Could you please confirm my booking and send me the tickets by email?
+
+Best regards,
+Alex</p>
+        <button class="btn" id="mailHelpCloseBtn">Back to my email</button>
+      </div>
+    </div>
+
+    <div id="emailSentOverlay" class="overlay hidden">
+      <div class="card">
+        <h1 class="cardTitle">📧 Sent!</h1>
+        <p class="cardText">Your booking email has been sent. Well done finishing the museum tour!</p>
+        <button class="btn" id="emailSentCloseBtn">Close</button>
+      </div>
+    </div>
+
+    <div id="employeeOverlay" class="overlay hidden">
+      <div class="card">
+        <h1 class="cardTitle">Museum Employee</h1>
+        <p class="cardText">Excuse me, do you have a ticket?</p>
+        <div class="qOptions">
+          <button class="qOpt" id="ticketYesBtn">Yes, I have one.</button>
+          <button class="qOpt" id="ticketNoBtn">No, I don't.</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="kickedOutOverlay" class="overlay hidden">
+      <div class="card">
+        <div class="siren">
+          <div class="sirenLight" style="animation-delay:0s;"></div>
+          <div class="sirenLight" style="animation-delay:0.3s;"></div>
+        </div>
+        <h1 class="cardTitle">🚫 No Ticket, No Entry!</h1>
+        <p class="cardText">"I'm sorry, but you can't stay in the museum without a ticket!" The employee walks you straight to the exit...</p>
+        <button class="btn" id="tryAgainBtn">Try Again</button>
+      </div>
+    </div>
+
+    <div id="infoDeskOverlay" class="overlay hidden">
+      <div class="card">
+        <h1 class="cardTitle">ℹ️ Information Desk</h1>
+        <p class="cardText" id="infoDeskIntro">Which attraction would you like to know an extra fact about?</p>
+        <div class="qOptions" id="infoDeskList"></div>
+        <p class="cardText" id="infoDeskFact" style="display:none;"></p>
+        <button class="btn hidden" id="infoDeskBackBtn">Ask about another</button>
+        <button class="btn" id="infoDeskCloseBtn" style="margin-top:8px; background:transparent; color:var(--ink); box-shadow:none; border:2px solid var(--ink);">Leave the desk</button>
+      </div>
+    </div>
+
+    <div id="startScreen" class="overlay">
+      <div class="card">
+        <h1 class="startTitle">Museum of New York</h1>
+        <p class="startSub">Walk freely through the exhibition hall (seen from above) and take a look at statues and paintings of famous New York landmarks. Read the English text, click on difficult words for an explanation, and answer the comprehension question! You can also chat with other museum visitors in English.</p>
+        <button class="btn" id="startBtn">Enter the Museum</button>
+        <p class="hint">← → ↑ ↓ / W A S D = walk · E / tap = look closer</p>
+      </div>
+    </div>
+
+    <div id="infoOverlay" class="overlay hidden">
+      <div class="card">
+        <h1 class="cardTitle" id="infoTitle">Title</h1>
+        <canvas id="infoCanvas" class="cardImg" width="320" height="180"></canvas>
+        <p class="cardText" id="infoText">Text</p>
+        <button class="btn" id="infoNextBtn">Answer the question</button>
+      </div>
+    </div>
+
+    <div id="npcOverlay" class="overlay hidden">
+      <div class="card">
+        <h1 class="cardTitle" id="npcTitle">Museum Visitor</h1>
+        <p class="cardText" id="npcLine">Do you like the museum?</p>
+        <div class="qOptions" id="npcOptions"></div>
+      </div>
+    </div>
+
+    <div id="quizOverlay" class="overlay hidden">
+      <div class="card">
+        <h1 class="cardTitle" id="quizPrompt">Question?</h1>
+        <div class="qOptions" id="quizOptions"></div>
+        <div class="feedback" id="quizFeedback"></div>
+      </div>
+    </div>
+  </div>
+  <footer>Vokabellernspiel · Thema: New York · Museum-Erkundung für den Englischunterricht</footer>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const VW = canvas.width, VH = canvas.height;
+
+  const startScreen = document.getElementById('startScreen');
+  const infoOverlay = document.getElementById('infoOverlay');
+  const quizOverlay = document.getElementById('quizOverlay');
+  const infoTitle = document.getElementById('infoTitle');
+  const infoText = document.getElementById('infoText');
+  const infoCanvas = document.getElementById('infoCanvas');
+  const ictx = infoCanvas.getContext('2d');
+  const quizPrompt = document.getElementById('quizPrompt');
+  const quizOptions = document.getElementById('quizOptions');
+  const quizFeedback = document.getElementById('quizFeedback');
+  const npcOverlay = document.getElementById('npcOverlay');
+  const npcTitle = document.getElementById('npcTitle');
+  const npcLine = document.getElementById('npcLine');
+  const npcOptions = document.getElementById('npcOptions');
+  const discoveredPanel = document.getElementById('discoveredPanel');
+  const interactPrompt = document.getElementById('interactPrompt');
+  const btnEmail = document.getElementById('btnEmail');
+  const emailOverlay = document.getElementById('emailOverlay');
+  const emailSentOverlay = document.getElementById('emailSentOverlay');
+  const mailAttraction = document.getElementById('mailAttraction');
+  const mailQty = document.getElementById('mailQty');
+  const mailPricePer = document.getElementById('mailPricePer');
+  const mailTotal = document.getElementById('mailTotal');
+
+  const EXHIBITS = [
+    {
+      id:"liberty", type:"statue", title:"Statue of Liberty", price:24.50,
+      text:"The Statue of Liberty stands on Liberty Island in New York Harbor. France gave it to the USA in 1886 as a symbol of freedom.",
+      glossary:{ "harbor":"an area of water on the coast where ships can stay safely", "symbol":"something that represents an idea" },
+      q:"Who gave the Statue of Liberty to the USA?",
+      options:["France","Spain","Canada","Mexico"], correct:"France"
+    },
+    {
+      id:"empire", type:"painting", title:"Empire State Building", price:44.00,
+      text:"The Empire State Building is one of the tallest skyscrapers in New York City. It was completed in 1931 and has 102 floors.",
+      glossary:{ "skyscrapers":"very tall buildings with many floors", "completed":"finished being built" },
+      q:"When was the Empire State Building completed?",
+      options:["1931","1901","1950","1975"], correct:"1931"
+    },
+    {
+      id:"bridge", type:"painting", title:"Brooklyn Bridge", price:30.00,
+      text:"The Brooklyn Bridge connects Manhattan and Brooklyn. It opened in 1883 and was one of the first steel suspension bridges in the world.",
+      glossary:{ "connects":"joins two places together", "suspension":"held up by strong steel cables instead of standing on the ground" },
+      q:"Which two parts of New York does the Brooklyn Bridge connect?",
+      options:["Manhattan and Brooklyn","Queens and the Bronx","Manhattan and New Jersey","Brooklyn and Staten Island"], correct:"Manhattan and Brooklyn"
+    },
+    {
+      id:"park", type:"painting", title:"Central Park", price:25.00,
+      text:"Central Park is a huge green park in the middle of Manhattan. Millions of people visit it every year to relax, walk, or have a picnic.",
+      glossary:{ "huge":"very big in size", "picnic":"a meal eaten outdoors, often sitting on the grass" },
+      q:"Where is Central Park located?",
+      options:["In the middle of Manhattan","On Staten Island","Outside New York City","Next to the airport"], correct:"In the middle of Manhattan"
+    },
+    {
+      id:"times", type:"painting", title:"Times Square", price:35.00,
+      text:"Times Square is famous for its bright lights and huge advertising screens. Every New Year's Eve, thousands of people gather there to watch the famous ball drop.",
+      glossary:{ "advertising":"showing information about products to make people buy them", "gather":"come together in one place" },
+      q:"What happens in Times Square every New Year's Eve?",
+      options:["The ball drop","A marathon","A parade of boats","A fireworks factory tour"], correct:"The ball drop"
+    },
+    {
+      id:"wtc", type:"statue", title:"One World Trade Center", price:44.00,
+      text:"One World Trade Center was built after the September 11 attacks in 2001. Today, it is the tallest building in the Western Hemisphere.",
+      glossary:{ "attacks":"violent actions meant to hurt or destroy something", "hemisphere":"one half of the Earth" },
+      q:"Why was One World Trade Center built?",
+      options:["After the September 11 attacks","For the Olympics","As a train station","As a hospital"], correct:"After the September 11 attacks"
+    },
+    {
+      id:"broadway", type:"painting", title:"Broadway", price:89.00, wall:"bottom",
+      text:"Broadway is a famous street in Manhattan known for its theatres and musicals. It runs diagonally through the city and gives its name to the whole Theater District.",
+      glossary:{ "theatres":"buildings where plays and musicals are performed", "diagonally":"in a slanting direction, not straight across" },
+      q:"What is Broadway famous for?",
+      options:["Theatres and musicals","Sports stadiums","Museums","Skyscraper offices"], correct:"Theatres and musicals"
+    },
+    {
+      id:"bigapple", type:"statue", title:"The Big Apple", price:20.00, wall:"bottom",
+      text:"New York City's nickname is 'The Big Apple'. Many people believe the name became popular in the 1920s among jazz musicians who called big cities 'apples'.",
+      glossary:{ "nickname":"an informal name for someone or something", "popular":"liked or used by many people" },
+      q:"What is New York City's nickname?",
+      options:["The Big Apple","The Big Orange","The Golden City","The Windy City"], correct:"The Big Apple"
+    }
+  ];
+
+  // ---------- world layout (top-down hall with a frontal wall band on each side) ----------
+  const WALL_BAND_H = 170;
+  const WORLD_W = 2000;
+  const FLOOR_H = 500;
+  const WORLD_H = WALL_BAND_H + FLOOR_H + WALL_BAND_H;
+  const BOTTOM_EDGE_Y = WORLD_H - WALL_BAND_H;
+
+  const topExhibits = EXHIBITS.filter(e=>e.wall !== "bottom");
+  const bottomExhibits = EXHIBITS.filter(e=>e.wall === "bottom");
+  const MARGIN = 150;
+  const SPACING = (WORLD_W - 2*MARGIN) / (topExhibits.length - 1);
+  const BOTTOM_MARGIN = WORLD_W * 0.32;
+  const BOTTOM_SPACING = WORLD_W * 0.36;
+
+  const exhibitPositions = [
+    ...topExhibits.map((e,i)=>({
+      ...e,
+      wx: MARGIN + i*SPACING,
+      wallEdgeY: WALL_BAND_H,
+      dir: -1,
+      interactY: WALL_BAND_H + 55
+    })),
+    ...bottomExhibits.map((e,i)=>({
+      ...e,
+      wx: BOTTOM_MARGIN + i*BOTTOM_SPACING,
+      wallEdgeY: BOTTOM_EDGE_Y,
+      dir: 1,
+      interactY: BOTTOM_EDGE_Y - 55
+    }))
+  ];
+
+  // decorative furniture (benches + plants) placed in the open floor, act as obstacles
+  const FURNITURE = [];
+  for(let i=0;i<topExhibits.length-1;i++){
+    const bx = MARGIN + SPACING*0.5 + i*SPACING;
+    FURNITURE.push({ type:"bench", x:bx, y: WALL_BAND_H + FLOOR_H*0.5, w:90, h:34 });
+  }
+  [0.5, WORLD_W-0.5].forEach((fx,i)=>{
+    // corner plants near left/right walls, top and bottom
+    FURNITURE.push({ type:"plant", x: i===0? 70 : WORLD_W-70, y: WALL_BAND_H+60, r:26 });
+    FURNITURE.push({ type:"plant", x: i===0? 70 : WORLD_W-70, y: BOTTOM_EDGE_Y-60, r:26 });
+  });
+  // extra plants scattered through the middle of the hall
+  [0.28, 0.5, 0.72].forEach(fx=>{
+    FURNITURE.push({ type:"plant", x: WORLD_W*fx, y: WALL_BAND_H + FLOOR_H*0.35, r:24 });
+  });
+
+  const NPCS = [
+    { x: WORLD_W*0.2, y: WALL_BAND_H + FLOOR_H*0.45, shirt:"#2b6ca3", hair:"#241f1a" },
+    {
+      x: WORLD_W*0.5, y: WALL_BAND_H + FLOOR_H*0.68, shirt:"#a83f6c", hair:"#5a3a1e", longHair:true,
+      name:"Ms. Müller",
+      fact:"Did you know? New York City has over 800 languages spoken – more than any other city in the world!"
+    },
+    { x: WORLD_W*0.8, y: WALL_BAND_H + FLOOR_H*0.45, shirt:"#8a3f8f", hair:"#1a1a1a" },
+    { x: WORLD_W*0.65, y: WALL_BAND_H + FLOOR_H*0.2, shirt:"#c98a27", hair:"#3a2a1d" }
+  ];
+  const NPC_REPLIES = {
+    "Yes, I love it!": "Me too! The Statue of Liberty is my favorite.",
+    "It's okay.": "Maybe you will find something you like more.",
+    "Not really.": "That's a shame, but everyone has different taste!"
+  };
+
+  // Easter egg: a museum employee who patrols in a circle
+  const EMPLOYEE = {
+    centerX: WORLD_W*0.15, centerY: WALL_BAND_H + FLOOR_H*0.68,
+    radius: 45, angle: 0, angleSpeed: 0.018,
+    x: 0, y: 0, shirt:"#1d2b53", hair:"#1a1a1a", isEmployee:true
+  };
+  EMPLOYEE.x = EMPLOYEE.centerX + EMPLOYEE.radius;
+  EMPLOYEE.y = EMPLOYEE.centerY;
+
+  // information desk: ask for an extra English fact about any attraction
+  const INFO_DESK = { x: WORLD_W*0.5 + 110, y: WALL_BAND_H + FLOOR_H*0.68, w:76, h:36 };
+  FURNITURE.push({ type:"desk", x: INFO_DESK.x, y: INFO_DESK.y, w: INFO_DESK.w, h: INFO_DESK.h });
+
+  const EXTRA_FACTS = {
+    liberty: "The statue was originally a shiny reddish-brown. Over the years, it slowly turned green through a natural process called oxidation.",
+    empire: "In 1945, a small airplane crashed into the Empire State Building in thick fog – but the building survived and was quickly repaired.",
+    bridge: "When the Brooklyn Bridge opened in 1883, it was the longest suspension bridge in the entire world.",
+    park: "Central Park covers about 340 hectares – that is bigger than the whole country of Monaco!",
+    times: "Times Square used to be called Longacre Square. It got its new name in 1904, when The New York Times moved its office there.",
+    wtc: "One World Trade Center is exactly 1,776 feet tall. That number honors 1776, the year the United States declared independence.",
+    broadway: "Broadway shows are famous around the world. Some musicals, like 'The Phantom of the Opera', have run for more than 30 years.",
+    bigapple: "Some people believe 'the Big Apple' comes from old horse-racing slang, where a big prize race was called 'the big apple'."
+  };
+
+  let state = "start";
+  let player, camX, camY, frame, nearTarget, discovered;
+  const keys = {left:false, right:false, up:false, down:false};
+
+  function reset(){
+    player = { x: WORLD_W/2, y: WALL_BAND_H + FLOOR_H*0.85, r:16, vx:0, vy:0, facing:"down" };
+    camX = 0; camY = 0;
+    frame = 0;
+    nearTarget = null;
+    discovered = new Set();
+    discoveredPanel.textContent = "Discovered: 0/" + EXHIBITS.length;
+  }
+
+  // ---------- input ----------
+  function tryInteract(){
+    if(state !== "running" || !nearTarget) return;
+    if(nearTarget.kind === "employee") openEmployee();
+    else if(nearTarget.kind === "infodesk") openInfoDesk();
+    else if(nearTarget.kind === "npc") openNpc(nearTarget.ref);
+    else openInfo(nearTarget.ref);
+  }
+  window.addEventListener('keydown', (e)=>{
+    const tag = document.activeElement && document.activeElement.tagName;
+    if(tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if(e.code==="ArrowLeft"||e.code==="KeyA") keys.left = true;
+    if(e.code==="ArrowRight"||e.code==="KeyD") keys.right = true;
+    if(e.code==="ArrowUp"||e.code==="KeyW") keys.up = true;
+    if(e.code==="ArrowDown"||e.code==="KeyS") keys.down = true;
+    if(e.code==="KeyE"||e.code==="Enter"){ e.preventDefault(); tryInteract(); }
+  });
+  window.addEventListener('keyup', (e)=>{
+    if(e.code==="ArrowLeft"||e.code==="KeyA") keys.left = false;
+    if(e.code==="ArrowRight"||e.code==="KeyD") keys.right = false;
+    if(e.code==="ArrowUp"||e.code==="KeyW") keys.up = false;
+    if(e.code==="ArrowDown"||e.code==="KeyS") keys.down = false;
+  });
+  function bindHold(el, onDown, onUp){
+    el.addEventListener('touchstart', (e)=>{ e.preventDefault(); onDown(); }, {passive:false});
+    el.addEventListener('touchend', (e)=>{ e.preventDefault(); onUp && onUp(); }, {passive:false});
+    el.addEventListener('mousedown', onDown);
+    el.addEventListener('mouseup', ()=> onUp && onUp());
+    el.addEventListener('mouseleave', ()=> onUp && onUp());
+  }
+  bindHold(document.getElementById('dLeft'), ()=>keys.left=true, ()=>keys.left=false);
+  bindHold(document.getElementById('dRight'), ()=>keys.right=true, ()=>keys.right=false);
+  bindHold(document.getElementById('dUp'), ()=>keys.up=true, ()=>keys.up=false);
+  bindHold(document.getElementById('dDown'), ()=>keys.down=true, ()=>keys.down=false);
+  document.getElementById('btnInteract').addEventListener('click', tryInteract);
+  document.getElementById('btnInteract').addEventListener('touchstart', (e)=>{ e.preventDefault(); tryInteract(); }, {passive:false});
+
+  document.getElementById('startBtn').addEventListener('click', ()=>{
+    reset(); startScreen.classList.add('hidden'); state = "running";
+    startMusic();
+  });
+
+  // ---------- illustrations (comic style) ----------
+  function drawIllustration(c, id, w, h){
+    c.clearRect(0,0,w,h);
+    if(id==="liberty"){
+      c.fillStyle = "#bcd9ea"; c.fillRect(0,0,w,h);
+      c.fillStyle = "#5f7d8c"; c.fillRect(0,h*0.7,w,h*0.3);
+      c.fillStyle = "#7fae83";
+      c.fillRect(w*0.46,h*0.28,w*0.08,h*0.42);
+      c.beginPath(); c.arc(w*0.5,h*0.24,w*0.06,0,Math.PI*2); c.fill();
+      c.strokeStyle="#e8c25a"; c.lineWidth=3;
+      for(let i=0;i<7;i++){
+        const ang = -Math.PI/2 - 0.9 + i*0.3;
+        c.beginPath();
+        c.moveTo(w*0.5, h*0.16);
+        c.lineTo(w*0.5+Math.cos(ang)*w*0.09, h*0.16+Math.sin(ang)*w*0.09);
+        c.stroke();
+      }
+      c.fillStyle="#7fae83"; c.fillRect(w*0.58,h*0.3,w*0.03,h*0.22);
+      c.fillStyle="#e8c25a"; c.beginPath(); c.arc(w*0.615,h*0.28,w*0.02,0,Math.PI*2); c.fill();
+    } else if(id==="empire"){
+      c.fillStyle="#1d2b53"; c.fillRect(0,0,w,h);
+      c.fillStyle="#c2c3c7";
+      c.fillRect(w*0.4,h*0.15,w*0.2,h*0.75);
+      c.fillRect(w*0.45,h*0.05,w*0.1,h*0.12);
+      c.fillStyle="#ffec27";
+      for(let i=0;i<20;i++){ c.fillRect(w*0.41+ (i%5)*w*0.036, h*0.2+Math.floor(i/5)*h*0.14, w*0.02,h*0.03); }
+    } else if(id==="bridge"){
+      c.fillStyle="#9fd0e8"; c.fillRect(0,0,w,h*0.75);
+      c.fillStyle="#5f7d8c"; c.fillRect(0,h*0.75,w,h*0.25);
+      c.fillStyle="#7a5230";
+      c.fillRect(w*0.28,h*0.15,w*0.06,h*0.6);
+      c.fillRect(w*0.66,h*0.15,w*0.06,h*0.6);
+      c.strokeStyle="#7a5230"; c.lineWidth=2;
+      for(let i=0;i<10;i++){
+        c.beginPath(); c.moveTo(w*0.05+i*w*0.09,h*0.72); c.lineTo(w*0.31,h*0.2); c.stroke();
+        c.beginPath(); c.moveTo(w*0.05+i*w*0.09,h*0.72); c.lineTo(w*0.69,h*0.2); c.stroke();
+      }
+    } else if(id==="park"){
+      c.fillStyle="#bcd9ea"; c.fillRect(0,0,w,h*0.4);
+      c.fillStyle="#6fae63"; c.fillRect(0,h*0.4,w,h*0.6);
+      c.fillStyle="#5b9bd0"; c.beginPath(); c.ellipse(w*0.6,h*0.72,w*0.18,h*0.08,0,0,Math.PI*2); c.fill();
+      for(const px of [0.15,0.3,0.85]){
+        c.fillStyle="#5a3a1e"; c.fillRect(w*px,h*0.5,w*0.02,h*0.2);
+        c.fillStyle="#4a8a45"; c.beginPath(); c.arc(w*px+w*0.01,h*0.46,w*0.05,0,Math.PI*2); c.fill();
+      }
+    } else if(id==="times"){
+      c.fillStyle="#14101d"; c.fillRect(0,0,w,h);
+      const cols=["#ff004d","#ffec27","#00b3ff","#00e436","#ff7847"];
+      for(let i=0;i<6;i++){
+        c.fillStyle=cols[i%cols.length];
+        c.fillRect(w*0.08+i*w*0.15, h*0.2+((i%2)*h*0.15), w*0.11,h*0.35);
+      }
+      c.fillStyle="#fff";
+      for(let i=0;i<40;i++){ c.fillRect(Math.random()*w, h*0.8+Math.random()*h*0.15, 2,2); }
+    } else if(id==="wtc"){
+      c.fillStyle="#1d2b53"; c.fillRect(0,0,w,h);
+      c.fillStyle="#c2c3c7";
+      const cx=w*0.5;
+      c.beginPath();
+      c.moveTo(cx-w*0.05,h*0.95);
+      c.lineTo(cx-w*0.03,h*0.1);
+      c.lineTo(cx+w*0.03,h*0.1);
+      c.lineTo(cx+w*0.05,h*0.95);
+      c.closePath(); c.fill();
+    } else if(id==="broadway"){
+      c.fillStyle="#14101d"; c.fillRect(0,0,w,h);
+      c.fillStyle="#ffec27";
+      c.font = "bold " + Math.round(h*0.22) + "px sans-serif";
+      c.textAlign="center"; c.textBaseline="middle";
+      c.fillText("BROADWAY", w*0.5, h*0.42);
+      const cols=["#ff004d","#00e436","#00b3ff","#ff7847"];
+      for(let i=0;i<24;i++){
+        c.fillStyle = cols[i%cols.length];
+        c.beginPath(); c.arc(w*0.06 + (i%8)*w*0.125, h*0.68 + Math.floor(i/8)*h*0.12, 3,0,Math.PI*2); c.fill();
+      }
+    } else if(id==="bigapple"){
+      c.fillStyle="#fdf3df"; c.fillRect(0,0,w,h);
+      c.fillStyle="#c0392b";
+      c.beginPath();
+      c.ellipse(w*0.42, h*0.58, w*0.24, h*0.32, 0, 0, Math.PI*2); c.fill();
+      c.beginPath();
+      c.ellipse(w*0.6, h*0.58, w*0.24, h*0.32, 0, 0, Math.PI*2); c.fill();
+      c.fillStyle="#5a3a1e";
+      c.fillRect(w*0.5-2, h*0.2, 4, h*0.16);
+      c.fillStyle="#4a8a45";
+      c.beginPath(); c.ellipse(w*0.58,h*0.24,w*0.08,h*0.05,0.5,0,Math.PI*2); c.fill();
+    }
+  }
+
+  // ---------- glossary in info text ----------
+  function markGlossary(text, glossary){
+    let html = text;
+    Object.keys(glossary).forEach(word=>{
+      const re = new RegExp("\\b(" + word + ")\\b", "i");
+      html = html.replace(re, '<span class="gw" data-def="' + glossary[word].replace(/"/g,'&quot;') + '">$1</span>');
+    });
+    return html;
+  }
+  infoText.addEventListener('click', (e)=>{
+    const span = e.target.closest('.gw');
+    if(!span) return;
+    const next = span.nextElementSibling;
+    if(next && next.classList.contains('gdef')){ next.remove(); return; }
+    infoText.querySelectorAll('.gdef').forEach(el=>el.remove());
+    const def = document.createElement('span');
+    def.className = 'gdef';
+    def.textContent = ' (' + span.dataset.def + ') ';
+    span.after(def);
+  });
+
+  function openInfo(ex){
+    state = "info";
+    infoTitle.textContent = ex.title;
+    infoText.innerHTML = markGlossary(ex.text, ex.glossary || {});
+    drawIllustration(ictx, ex.id, infoCanvas.width, infoCanvas.height);
+    infoOverlay.classList.remove('hidden');
+    infoOverlay.dataset.exhibitId = ex.id;
+  }
+
+  document.getElementById('infoNextBtn').addEventListener('click', ()=>{
+    const ex = exhibitPositions.find(e=>e.id === infoOverlay.dataset.exhibitId);
+    infoOverlay.classList.add('hidden');
+    openQuiz(ex);
+  });
+
+  function openQuiz(ex){
+    state = "quiz";
+    quizPrompt.textContent = ex.q;
+    quizFeedback.textContent = "";
+    quizOptions.innerHTML = "";
+    const opts = [...ex.options].sort(()=>Math.random()-0.5);
+    opts.forEach(opt=>{
+      const b = document.createElement('button');
+      b.className = "qOpt";
+      b.textContent = opt;
+      b.addEventListener('click', ()=>{
+        [...quizOptions.children].forEach(c=>c.disabled=true);
+        if(opt === ex.correct){
+          b.classList.add('correct');
+          quizFeedback.style.color = "var(--success)";
+          quizFeedback.textContent = "Correct! Well done.";
+          discovered.add(ex.id);
+          discoveredPanel.textContent = "Discovered: " + discovered.size + "/" + EXHIBITS.length;
+          if(discovered.size === EXHIBITS.length){
+            btnEmail.classList.remove('hidden');
+            btnEmail.classList.add('pulse');
+            playChime();
+          }
+        } else {
+          b.classList.add('wrong');
+          [...quizOptions.children].find(c=>c.textContent===ex.correct).classList.add('correct');
+          quizFeedback.style.color = "var(--danger)";
+          quizFeedback.textContent = "Not quite – look at the correct answer above.";
+        }
+        setTimeout(()=>{
+          quizOverlay.classList.add('hidden');
+          state = "running";
+        }, 1400);
+      });
+      quizOptions.appendChild(b);
+    });
+    quizOverlay.classList.remove('hidden');
+  }
+
+  function openNpc(npc){
+    state = "npc";
+    npcTitle.textContent = npc.name || "Museum Visitor";
+
+    if(npc.fact){
+      npcLine.textContent = npc.fact;
+      npcOptions.innerHTML = "";
+      const b = document.createElement('button');
+      b.className = "qOpt";
+      b.style.gridColumn = "1 / span 2";
+      b.textContent = "Cool, thanks!";
+      b.addEventListener('click', ()=>{
+        npcOverlay.classList.add('hidden');
+        state = "running";
+      });
+      npcOptions.appendChild(b);
+      npcOverlay.classList.remove('hidden');
+      return;
+    }
+
+    npcLine.textContent = "Do you like the museum?";
+    npcOptions.innerHTML = "";
+    Object.keys(NPC_REPLIES).forEach(opt=>{
+      const b = document.createElement('button');
+      b.className = "qOpt";
+      b.textContent = opt;
+      b.addEventListener('click', ()=>{
+        npcLine.textContent = NPC_REPLIES[opt];
+        npcOptions.innerHTML = "";
+        setTimeout(()=>{
+          npcOverlay.classList.add('hidden');
+          state = "running";
+        }, 1800);
+      });
+      npcOptions.appendChild(b);
+    });
+    npcOverlay.classList.remove('hidden');
+  }
+
+  // ---------- easter egg: the patrolling museum employee ----------
+  const employeeOverlay = document.getElementById('employeeOverlay');
+  const kickedOutOverlay = document.getElementById('kickedOutOverlay');
+
+  function openEmployee(){
+    state = "employee";
+    employeeOverlay.classList.remove('hidden');
+  }
+  document.getElementById('ticketYesBtn').addEventListener('click', ()=>{
+    employeeOverlay.classList.add('hidden');
+    state = "running";
+  });
+  document.getElementById('ticketNoBtn').addEventListener('click', ()=>{
+    employeeOverlay.classList.add('hidden');
+    kickedOutOverlay.classList.remove('hidden');
+    state = "kicked";
+    playSiren();
+  });
+  document.getElementById('tryAgainBtn').addEventListener('click', ()=>{
+    kickedOutOverlay.classList.add('hidden');
+    reset();
+    startScreen.classList.remove('hidden');
+    state = "start";
+  });
+
+  // ---------- information desk ----------
+  const infoDeskOverlay = document.getElementById('infoDeskOverlay');
+  const infoDeskIntro = document.getElementById('infoDeskIntro');
+  const infoDeskList = document.getElementById('infoDeskList');
+  const infoDeskFact = document.getElementById('infoDeskFact');
+  const infoDeskBackBtn = document.getElementById('infoDeskBackBtn');
+
+  function showInfoDeskList(){
+    infoDeskIntro.style.display = "";
+    infoDeskList.style.display = "";
+    infoDeskFact.style.display = "none";
+    infoDeskBackBtn.classList.add('hidden');
+    infoDeskList.innerHTML = "";
+    EXHIBITS.forEach(ex=>{
+      const b = document.createElement('button');
+      b.className = "qOpt";
+      b.textContent = ex.title;
+      b.addEventListener('click', ()=>{
+        infoDeskIntro.style.display = "none";
+        infoDeskList.style.display = "none";
+        infoDeskFact.style.display = "";
+        infoDeskFact.textContent = EXTRA_FACTS[ex.id];
+        infoDeskBackBtn.classList.remove('hidden');
+      });
+      infoDeskList.appendChild(b);
+    });
+  }
+  function openInfoDesk(){
+    state = "infodesk";
+    showInfoDeskList();
+    infoDeskOverlay.classList.remove('hidden');
+  }
+  infoDeskBackBtn.addEventListener('click', showInfoDeskList);
+  document.getElementById('infoDeskCloseBtn').addEventListener('click', ()=>{
+    infoDeskOverlay.classList.add('hidden');
+    state = "running";
+  });
+
+  function drawNpc(npc, idx){
+    const x = npc.x - camX, y = npc.y - camY;
+    if(x<-40||x>VW+40||y<-40||y>VH+40) return;
+    const bob = Math.abs(Math.sin(frame*0.04 + idx))*2;
+
+    ctx.fillStyle = "rgba(0,0,0,.25)";
+    ctx.beginPath(); ctx.ellipse(x, y+14, 14, 6, 0, 0, Math.PI*2); ctx.fill();
+
+    // long hair drawn behind the body, so it peeks out past the shoulders
+    if(npc.longHair){
+      ctx.fillStyle = npc.hair;
+      ctx.beginPath();
+      ctx.ellipse(x, y+2-bob, 12, 17, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = npc.shirt;
+    ctx.beginPath(); ctx.ellipse(x, y-bob, 13, 11, 0, 0, Math.PI*2); ctx.fill();
+
+    ctx.fillStyle = "#e7b98c";
+    ctx.beginPath(); ctx.arc(x, y-4-bob, 9, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = npc.hair;
+    ctx.beginPath(); ctx.arc(x, y-7-bob, 9, Math.PI, Math.PI*2); ctx.fill();
+    if(npc.longHair){
+      // hair strands framing the face on both sides
+      ctx.beginPath(); ctx.ellipse(x-9, y-2-bob, 3.5, 9, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x+9, y-2-bob, 3.5, 9, 0, 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  function drawEmployee(emp){
+    const x = emp.x - camX, y = emp.y - camY;
+    if(x<-40||x>VW+40||y<-40||y>VH+40) return;
+
+    ctx.fillStyle = "rgba(0,0,0,.25)";
+    ctx.beginPath(); ctx.ellipse(x, y+14, 14, 6, 0, 0, Math.PI*2); ctx.fill();
+
+    ctx.fillStyle = emp.shirt;
+    ctx.beginPath(); ctx.ellipse(x, y, 13, 11, 0, 0, Math.PI*2); ctx.fill();
+    // badge
+    ctx.fillStyle = "#ffec27";
+    ctx.beginPath(); ctx.arc(x-6, y+2, 2.5, 0, Math.PI*2); ctx.fill();
+
+    ctx.fillStyle = "#e7b98c";
+    ctx.beginPath(); ctx.arc(x, y-4, 9, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = emp.hair;
+    ctx.beginPath(); ctx.arc(x, y-7, 9, Math.PI, Math.PI*2); ctx.fill();
+    // cap (marks him as staff)
+    ctx.fillStyle = "#111a33";
+    ctx.beginPath(); ctx.arc(x, y-8, 10, Math.PI, Math.PI*2); ctx.fill();
+    ctx.fillRect(x-10, y-8, 20, 3);
+  }
+
+  let audioCtx;
+  function ensureAudio(){
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  function playChime(){
+    try{
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      [880, 1175].forEach((freq, i)=>{
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, now + i*0.14);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + i*0.14 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i*0.14 + 0.3);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now + i*0.14);
+        osc.stop(now + i*0.14 + 0.32);
+      });
+    } catch(e){ /* audio not available, ignore */ }
+  }
+
+  function playSiren(){
+    try{
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(560, now);
+      osc.frequency.linearRampToValueAtTime(820, now + 0.22);
+      osc.frequency.linearRampToValueAtTime(560, now + 0.44);
+      osc.frequency.linearRampToValueAtTime(820, now + 0.66);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.05); // quiet
+      gain.gain.setValueAtTime(0.08, now + 0.6);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.8);
+    } catch(e){ /* audio not available, ignore */ }
+  }
+
+  // ---------- quiet, unobtrusive museum background music ----------
+  const MUSIC_CHORDS = [
+    [220.00, 261.63, 329.63],   // A minor
+    [174.61, 220.00, 261.63],   // F major
+    [261.63, 329.63, 392.00],   // C major
+    [196.00, 246.94, 293.66]    // G major
+  ];
+  let musicGain = null, musicPlaying = false, musicTimer = null, chordIndex = 0;
+  const btnMusicToggle = document.getElementById('btnMusicToggle');
+
+  function scheduleChord(){
+    if(!musicPlaying) return;
+    const chord = MUSIC_CHORDS[chordIndex % MUSIC_CHORDS.length];
+    chordIndex++;
+    const now = audioCtx.currentTime;
+    const dur = 9;
+    chord.forEach((freq, i)=>{
+      const osc = audioCtx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.value = freq * (i===0 ? 0.5 : 1); // let the lowest note sit an octave down, like a soft bass
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.22, now + 3);
+      g.gain.setValueAtTime(0.22, now + dur - 3);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g).connect(musicGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.1);
+    });
+    musicTimer = setTimeout(scheduleChord, dur*1000 - 2500); // slight crossfade overlap
+  }
+
+  function startMusic(){
+    try{
+      ensureAudio();
+      if(musicPlaying) return;
+      musicPlaying = true;
+      musicGain = audioCtx.createGain();
+      musicGain.gain.value = 0.05; // overall quiet, background level
+      musicGain.connect(audioCtx.destination);
+      scheduleChord();
+    } catch(e){ /* audio not available, ignore */ }
+  }
+  function stopMusic(){
+    musicPlaying = false;
+    if(musicTimer) clearTimeout(musicTimer);
+    if(musicGain){ musicGain.disconnect(); musicGain = null; }
+  }
+  btnMusicToggle.addEventListener('click', ()=>{
+    if(musicPlaying){ stopMusic(); btnMusicToggle.textContent = "🔇"; }
+    else { startMusic(); btnMusicToggle.textContent = "🔊"; }
+  });
+
+  // ---------- email/ticket task ----------
+  const mailMessage = document.getElementById('mailMessage');
+  const mailWarning = document.getElementById('mailWarning');
+  const mailHelpOverlay = document.getElementById('mailHelpOverlay');
+
+  EXHIBITS.forEach(ex=>{
+    const opt = document.createElement('option');
+    opt.value = ex.id;
+    opt.textContent = ex.title + " ($" + ex.price.toFixed(2) + ")";
+    mailAttraction.appendChild(opt);
+  });
+
+  function updateMailPrice(){
+    const ex = EXHIBITS.find(e=>e.id === mailAttraction.value);
+    const qty = Math.max(1, parseInt(mailQty.value || "1", 10));
+    mailPricePer.textContent = "$" + ex.price.toFixed(2);
+    mailTotal.textContent = "$" + (ex.price * qty).toFixed(2);
+  }
+  mailAttraction.addEventListener('change', updateMailPrice);
+  mailQty.addEventListener('input', updateMailPrice);
+
+  // keywords that show the message is actually about booking a ticket for an attraction
+  const BOOKING_WORDS = ["ticket","tickets","book","booking","reserve","reservation","visit","admission"];
+  const ATTRACTION_WORDS = ["liberty","statue","empire","state building","skyscraper","brooklyn","bridge",
+    "central park","park","times square","world trade","one world","broadway","big apple","apple","new york"];
+
+  function messageMakesSense(text){
+    const t = text.toLowerCase();
+    const hasBooking = BOOKING_WORDS.some(w=>t.includes(w));
+    const hasAttraction = ATTRACTION_WORDS.some(w=>t.includes(w));
+    return t.trim().length > 15 && hasBooking && hasAttraction;
+  }
+
+  btnEmail.addEventListener('click', ()=>{
+    btnEmail.classList.remove('pulse');
+    state = "email";
+    updateMailPrice();
+    mailWarning.textContent = "";
+    emailOverlay.classList.remove('hidden');
+  });
+  document.getElementById('mailCloseBtn').addEventListener('click', ()=>{
+    emailOverlay.classList.add('hidden');
+    state = "running";
+  });
+  document.getElementById('mailSendBtn').addEventListener('click', ()=>{
+    if(!messageMakesSense(mailMessage.value)){
+      mailWarning.textContent = "Please write a real message about booking tickets for an attraction before sending.";
+      return;
+    }
+    mailWarning.textContent = "";
+    emailOverlay.classList.add('hidden');
+    emailSentOverlay.classList.remove('hidden');
+  });
+  document.getElementById('mailHelpBtn').addEventListener('click', ()=>{
+    emailOverlay.classList.add('hidden');
+    mailHelpOverlay.classList.remove('hidden');
+  });
+  document.getElementById('mailHelpCloseBtn').addEventListener('click', ()=>{
+    mailHelpOverlay.classList.add('hidden');
+    emailOverlay.classList.remove('hidden');
+  });
+  document.getElementById('emailSentCloseBtn').addEventListener('click', ()=>{
+    emailSentOverlay.classList.add('hidden');
+    state = "running";
+  });
+
+  // ---------- top-down player ----------
+  function drawPlayer(){
+    const x = player.x - camX, y = player.y - camY;
+    const moving = Math.abs(player.vx)+Math.abs(player.vy) > 0.1;
+    const bob = moving ? Math.abs(Math.sin(frame*0.3))*2 : 0;
+
+    // shadow
+    ctx.fillStyle = "rgba(0,0,0,.25)";
+    ctx.beginPath(); ctx.ellipse(x, y+14, 14, 6, 0, 0, Math.PI*2); ctx.fill();
+
+    // body (shoulders, top-down)
+    ctx.fillStyle = "#c0392b";
+    ctx.beginPath(); ctx.ellipse(x, y - bob, 13, 11, 0, 0, Math.PI*2); ctx.fill();
+
+    // head
+    ctx.fillStyle = "#e7b98c";
+    ctx.beginPath(); ctx.arc(x, y-4-bob, 9, 0, Math.PI*2); ctx.fill();
+    // hair patch depends slightly on facing
+    ctx.fillStyle = "#3a2a1d";
+    ctx.beginPath(); ctx.arc(x, y-7-bob, 9, Math.PI, Math.PI*2); ctx.fill();
+
+    // facing indicator (small nose/arrow)
+    ctx.fillStyle = "#a8794f";
+    let ix=x, iy=y-4-bob;
+    if(player.facing==="up") iy -= 9;
+    else if(player.facing==="down") iy += 9;
+    else if(player.facing==="left") ix -= 9;
+    else if(player.facing==="right") ix += 9;
+    ctx.beginPath(); ctx.arc(ix, iy, 3, 0, Math.PI*2); ctx.fill();
+  }
+
+  // ---------- exhibit rendering (frontal, in wall band; works for top or bottom wall) ----------
+  function drawExhibitOnWall(ex){
+    const x = ex.wx - camX;
+    if(x < -100 || x > VW+100) return;
+    const edgeY = ex.wallEdgeY - camY;
+    const dir = ex.dir; // -1 = wall at top (art extends toward smaller y), +1 = wall at bottom (art extends toward larger y)
+
+    // spotlight cone
+    ctx.fillStyle = "rgba(255,236,150,.18)";
+    ctx.beginPath();
+    ctx.moveTo(x-10, edgeY + dir*164);
+    ctx.lineTo(x-55, edgeY + dir*8);
+    ctx.lineTo(x+55, edgeY + dir*8);
+    ctx.lineTo(x+10, edgeY + dir*164);
+    ctx.closePath(); ctx.fill();
+
+    if(ex.type==="statue"){
+      // pedestal
+      const py = dir<0 ? edgeY-40 : edgeY;
+      ctx.fillStyle = "#d8cdb6";
+      ctx.fillRect(x-34, py, 68, 40);
+      ctx.strokeStyle = "#a89a7a"; ctx.lineWidth=2;
+      ctx.strokeRect(x-34, py, 68, 40);
+      ctx.fillStyle = "#8fae9e";
+      const topY = dir<0 ? py : py+40; // the "top" of the pedestal, where the figure sits
+      if(ex.id==="liberty"){
+        ctx.fillRect(x-6, dir<0? topY-64 : topY, 12, 64);
+        ctx.beginPath(); ctx.arc(x, dir<0? topY-68 : topY+68, 9, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle="#c9a227"; ctx.lineWidth=3;
+        ctx.beginPath();
+        ctx.moveTo(x+8, dir<0? topY-58 : topY+58);
+        ctx.lineTo(x+20, dir<0? topY-80 : topY+80);
+        ctx.stroke();
+      } else {
+        ctx.fillRect(x-4, dir<0? topY-74 : topY, 8, 74);
+        ctx.beginPath();
+        ctx.moveTo(x-10, dir<0? topY-74 : topY+74);
+        ctx.lineTo(x, dir<0? topY-92 : topY+92);
+        ctx.lineTo(x+10, dir<0? topY-74 : topY+74);
+        ctx.closePath(); ctx.fill();
+      }
+      // plaque
+      ctx.fillStyle="#3a3020";
+      ctx.fillRect(x-30, dir<0? py+44 : py-12, 60, 12);
+    } else {
+      const w=96, h=68;
+      const y = dir<0 ? edgeY-h-28 : edgeY+28;
+      ctx.fillStyle = "#c9a227";
+      ctx.fillRect(x-w/2-6, y-6, w+12, h+12);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x-w/2, y, w, h); ctx.clip();
+      ctx.translate(x-w/2, y);
+      drawIllustration(ctx, ex.id, w, h);
+      ctx.restore();
+      // plaque below/above frame
+      ctx.fillStyle="#3a3020";
+      ctx.fillRect(x-30, dir<0? y+h+14 : y-26, 60, 12);
+    }
+  }
+
+  function lerp(a,b,t){ return a+(b-a)*t; }
+
+  // ---------- background: wall bands (frontal, top & bottom) + top-down floor ----------
+  function drawWallBand(edgeYWorld, dir, exhibitsForWall, exhibitCount, marginWorld, spacingWorld){
+    const edgeY = edgeYWorld - camY;
+    // band spans from edgeY towards dir*WALL_BAND_H (screen space)
+    const bandTop = dir<0 ? edgeY-WALL_BAND_H : edgeY;
+    const bandBottom = dir<0 ? edgeY : edgeY+WALL_BAND_H;
+    const visibleTop = Math.max(bandTop, 0);
+    const visibleBottom = Math.min(bandBottom, VH);
+    if(visibleBottom <= visibleTop) return;
+
+    const grad = ctx.createLinearGradient(0, bandTop, 0, bandBottom);
+    if(dir<0){ grad.addColorStop(0, "#ded2b0"); grad.addColorStop(1, "#c9beA6"); }
+    else { grad.addColorStop(0, "#c9beA6"); grad.addColorStop(1, "#ded2b0"); }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, visibleTop, VW, visibleBottom-visibleTop);
+
+    // molding line at the inner (room-facing) edge
+    ctx.fillStyle = "#a89a7a";
+    ctx.fillRect(0, dir<0? Math.max(edgeY-10,0) : Math.max(edgeY,0), VW, 6);
+
+    // columns between exhibits
+    for(let i=0;i<=exhibitCount;i++){
+      const cxWorld = marginWorld - spacingWorld/2 + i*spacingWorld;
+      const cx = cxWorld - camX;
+      if(cx < -30 || cx > VW+30) continue;
+      ctx.fillStyle = "#efe6cf";
+      ctx.fillRect(cx-9, visibleTop, 18, visibleBottom-visibleTop);
+      ctx.fillStyle = "#d8cdb6";
+      ctx.fillRect(cx-12, dir<0? bandBottom-14 : bandTop, 24, 14);
+      ctx.fillRect(cx-12, dir<0? bandTop : bandBottom-10, 24, 10);
+    }
+    exhibitsForWall.forEach(drawExhibitOnWall);
+  }
+
+  function drawBackground(){
+    drawWallBand(WALL_BAND_H, -1, exhibitPositions.filter(e=>e.dir===-1), topExhibits.length, MARGIN, SPACING);
+
+    // floor (top-down) — neutral stone tone with a subtle grid
+    const floorY0 = Math.max(0, WALL_BAND_H - camY);
+    const floorY1 = Math.min(VH, BOTTOM_EDGE_Y - camY);
+    ctx.fillStyle = "#e6e2d8";
+    ctx.fillRect(0, floorY0, VW, Math.max(0, floorY1-floorY0));
+
+    const tile = 46;
+    const offX = ((camX) % tile + tile) % tile;
+    const offY = ((camY - WALL_BAND_H) % tile + tile) % tile;
+    ctx.strokeStyle = "rgba(0,0,0,.05)"; ctx.lineWidth = 1;
+    for(let x = -offX; x < VW+tile; x += tile){
+      ctx.beginPath(); ctx.moveTo(x, floorY0); ctx.lineTo(x, floorY1); ctx.stroke();
+    }
+    for(let y = floorY0 - offY; y < floorY1+tile; y += tile){
+      if(y<floorY0||y>floorY1) continue;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VW, y); ctx.stroke();
+    }
+
+    // rugs in front of each exhibit
+    exhibitPositions.forEach(ex=>{
+      const rx = ex.wx - camX, ry = ex.interactY - camY;
+      if(rx < -120 || rx > VW+120) return;
+      ctx.fillStyle = "#8a2f3a";
+      ctx.beginPath(); ctx.ellipse(rx, ry, 78, 34, 0, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#c9a227"; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.ellipse(rx, ry, 66, 26, 0, 0, Math.PI*2); ctx.stroke();
+    });
+
+    // side walls (left/right) as top-down strips
+    ctx.fillStyle = "#c9beA6";
+    const leftX = 0-camX, rightX = WORLD_W-camX;
+    ctx.fillRect(leftX-24, floorY0, 24, floorY1-floorY0);
+    ctx.fillRect(rightX, floorY0, 24, floorY1-floorY0);
+
+    // furniture
+    FURNITURE.forEach(f=>{
+      const fx = f.x-camX, fy=f.y-camY;
+      if(fx<-80||fx>VW+80||fy<-80||fy>VH+80) return;
+      if(f.type==="bench"){
+        ctx.fillStyle = "#6e4527";
+        ctx.fillRect(fx-f.w/2, fy-f.h/2, f.w, f.h);
+        ctx.fillStyle = "rgba(0,0,0,.15)";
+        ctx.fillRect(fx-f.w/2, fy+f.h/2-4, f.w, 4);
+      } else if(f.type==="desk"){
+        ctx.fillStyle = "#7a5230";
+        ctx.fillRect(fx-f.w/2, fy-f.h/2, f.w, f.h);
+        ctx.strokeStyle = "#c9a227"; ctx.lineWidth = 2;
+        ctx.strokeRect(fx-f.w/2, fy-f.h/2, f.w, f.h);
+        ctx.fillStyle = "#1d2b53";
+        ctx.beginPath(); ctx.arc(fx, fy-f.h/2-14, 11, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 14px 'Nunito', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("i", fx, fy-f.h/2-14);
+      } else {
+        ctx.fillStyle = "#8a5a34";
+        ctx.fillRect(fx-10, fy, 20, 14);
+        ctx.fillStyle = "#4a8a45";
+        ctx.beginPath(); ctx.arc(fx, fy-8, f.r*0.6, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(fx-10, fy-2, f.r*0.4, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(fx+10, fy-2, f.r*0.4, 0, Math.PI*2); ctx.fill();
+      }
+    });
+
+    drawWallBand(BOTTOM_EDGE_Y, 1, exhibitPositions.filter(e=>e.dir===1), bottomExhibits.length, BOTTOM_MARGIN, BOTTOM_SPACING);
+  }
+
+  function circleRectCollide(cx,cy,cr, rx,ry,rw,rh){
+    const closestX = Math.max(rx, Math.min(cx, rx+rw));
+    const closestY = Math.max(ry, Math.min(cy, ry+rh));
+    const dx=cx-closestX, dy=cy-closestY;
+    return (dx*dx+dy*dy) < cr*cr;
+  }
+
+  function update(){
+    frame++;
+    if(state === "running"){
+      const speed = 3.4;
+      let dx=0, dy=0;
+      if(keys.left){ dx-=1; player.facing="left"; }
+      if(keys.right){ dx+=1; player.facing="right"; }
+      if(keys.up){ dy-=1; player.facing="up"; }
+      if(keys.down){ dy+=1; player.facing="down"; }
+      if(dx!==0 && dy!==0){ dx*=0.7071; dy*=0.7071; }
+      player.vx = dx*speed; player.vy = dy*speed;
+
+      let nx = player.x + player.vx;
+      let ny = player.y + player.vy;
+
+      // world bounds
+      nx = Math.max(24, Math.min(WORLD_W-24, nx));
+      ny = Math.max(WALL_BAND_H+20, Math.min(BOTTOM_EDGE_Y-20, ny));
+
+      // furniture collision (simple, resolve per axis)
+      let blockedX = false, blockedY = false;
+      FURNITURE.forEach(f=>{
+        if(f.type==="bench" || f.type==="desk"){
+          if(circleRectCollide(nx, player.y, player.r, f.x-f.w/2, f.y-f.h/2, f.w, f.h)) blockedX = true;
+          if(circleRectCollide(player.x, ny, player.r, f.x-f.w/2, f.y-f.h/2, f.w, f.h)) blockedY = true;
+        } else {
+          const dxp = nx-f.x, dyp = player.y-f.y;
+          if(Math.sqrt(dxp*dxp+dyp*dyp) < player.r+f.r*0.7) blockedX = true;
+          const dxp2 = player.x-f.x, dyp2 = ny-f.y;
+          if(Math.sqrt(dxp2*dxp2+dyp2*dyp2) < player.r+f.r*0.7) blockedY = true;
+        }
+      });
+      if(!blockedX) player.x = nx;
+      if(!blockedY) player.y = ny;
+
+      camX = Math.max(0, Math.min(WORLD_W-VW, player.x - VW/2));
+      camY = Math.max(0, Math.min(WORLD_H-VH, player.y - VH/2));
+
+      // patrol the employee around his little circle
+      EMPLOYEE.angle += EMPLOYEE.angleSpeed;
+      EMPLOYEE.x = EMPLOYEE.centerX + Math.cos(EMPLOYEE.angle)*EMPLOYEE.radius;
+      EMPLOYEE.y = EMPLOYEE.centerY + Math.sin(EMPLOYEE.angle)*EMPLOYEE.radius;
+
+      let closest = null, closestDist = 90, closestKind = null;
+      exhibitPositions.forEach(ex=>{
+        const ddx = player.x-ex.wx, ddy = player.y-ex.interactY;
+        const d = Math.sqrt(ddx*ddx+ddy*ddy);
+        if(d < closestDist){ closest = ex; closestDist = d; closestKind = "exhibit"; }
+      });
+      NPCS.forEach(npc=>{
+        const ddx = player.x-npc.x, ddy = player.y-npc.y;
+        const d = Math.sqrt(ddx*ddx+ddy*ddy);
+        if(d < closestDist){ closest = npc; closestDist = d; closestKind = "npc"; }
+      });
+      {
+        const ddx = player.x-EMPLOYEE.x, ddy = player.y-EMPLOYEE.y;
+        const d = Math.sqrt(ddx*ddx+ddy*ddy);
+        if(d < closestDist){ closest = EMPLOYEE; closestDist = d; closestKind = "employee"; }
+      }
+      {
+        const ddx = player.x-INFO_DESK.x, ddy = player.y-INFO_DESK.y;
+        const d = Math.sqrt(ddx*ddx+ddy*ddy);
+        if(d < closestDist){ closest = INFO_DESK; closestDist = d; closestKind = "infodesk"; }
+      }
+      nearTarget = closest ? { ref: closest, kind: closestKind } : null;
+    }
+
+    drawBackground();
+    NPCS.forEach(drawNpc);
+    drawEmployee(EMPLOYEE);
+    if(state === "running") drawPlayer();
+
+    if(state === "running" && nearTarget){
+      const usesXY = nearTarget.kind === "npc" || nearTarget.kind === "employee" || nearTarget.kind === "infodesk";
+      const tx = usesXY ? nearTarget.ref.x : nearTarget.ref.wx;
+      const ty = usesXY ? nearTarget.ref.y : nearTarget.ref.interactY;
+      const sx = tx - camX;
+      const sy = ty - camY;
+      const rect = canvas.getBoundingClientRect();
+      const stageRect = canvas.parentElement.getBoundingClientRect();
+      const scaleX = rect.width / VW, scaleY = rect.height / VH;
+      interactPrompt.textContent =
+        nearTarget.kind === "infodesk" ? "ℹ️ Ask (E)" :
+        (nearTarget.kind === "npc" || nearTarget.kind === "employee") ? "💬 Talk (E)" : "🔍 Look closer (E)";
+      interactPrompt.style.left = (rect.left - stageRect.left + sx*scaleX) + "px";
+      interactPrompt.style.top = (rect.top - stageRect.top + (sy-40)*scaleY) + "px";
+      interactPrompt.classList.add('show');
+    } else {
+      interactPrompt.classList.remove('show');
+    }
+
+    requestAnimationFrame(update);
+  }
+
+  reset();
+  requestAnimationFrame(update);
+})();
+</script>
+</body>
+</html>
